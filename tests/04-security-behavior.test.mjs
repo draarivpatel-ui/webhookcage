@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -101,6 +102,15 @@ test('redactInput limits and hides untrusted strings', () => {
   const redacted = redactInput(text);
   assert.equal(redacted.includes('x'.repeat(500)), false);
   assert.equal(redacted.length <= 260, true);
+});
+
+test('redactInput stays fast on long repeated input', () => {
+  const hostile = 'a'.repeat(12000) + '://' + 'b'.repeat(12000);
+  const start = performance.now();
+  const redacted = redactInput(hostile);
+  const elapsed = performance.now() - start;
+  assert.equal(redacted.length <= 260, true);
+  assert.ok(elapsed < 100, `redaction took ${elapsed}ms`);
 });
 
 test('constantTimeEqual rejects polluted prototype byte shapes', () => {

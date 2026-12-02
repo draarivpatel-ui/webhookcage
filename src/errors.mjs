@@ -12,9 +12,48 @@ function safeString(value) {
   }
 }
 
+function isAsciiAlpha(code) {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isSchemeChar(code) {
+  return isAsciiAlpha(code)
+    || (code >= 48 && code <= 57)
+    || code === 43
+    || code === 45
+    || code === 46;
+}
+
+function hasSchemeBefore(text, separator) {
+  for (let index = separator - 1; index >= 0 && isSchemeChar(text.charCodeAt(index)); index -= 1) {
+    if (isAsciiAlpha(text.charCodeAt(index))) return true;
+  }
+  return false;
+}
+
+function redactCredentials(text) {
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const separator = text.indexOf('://', searchFrom);
+    if (separator === -1) return text;
+    if (hasSchemeBefore(text, separator)) {
+      const authorityStart = separator + 3;
+      let end = authorityStart;
+      let lastAt = -1;
+      while (end < text.length && text[end] !== '/' && text[end] !== '?' && text[end] !== '#') {
+        if (text[end] === '@') lastAt = end;
+        end += 1;
+      }
+      if (lastAt !== -1) return `${text.slice(0, authorityStart)}[redacted]@${text.slice(lastAt + 1)}`;
+    }
+    searchFrom = separator + 3;
+  }
+  return text;
+}
+
 export function redactInput(value) {
   let text = safeString(value).replace(CONTROL_RE, '?');
-  text = text.replace(/([a-z][a-z\d+.-]*:\/\/)([^/?#]*)@/i, '$1[redacted]@');
+  text = redactCredentials(text);
   if (text.length > MAX_INPUT_DISPLAY) text = `${text.slice(0, MAX_INPUT_DISPLAY)}...[truncated]`;
   return text;
 }
